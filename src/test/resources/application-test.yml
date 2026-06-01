@@ -1,0 +1,37 @@
+spring:
+  autoconfigure:
+    # Redis & Kafka are stubbed by IntegrationTestConfig; keep their
+    # auto-configuration from trying to reach real brokers/servers.
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  kafka:
+    listener:
+      auto-startup: false
+
+  flyway:
+    enabled: true
+
+finflow:
+  rate-limit:
+    enabled: false
+  outbox:
+    poll-interval-ms: 999999999
+  security:
+    jwt:
+      secret: dGVzdC1zZWNyZXQta2V5LXRoYXQtaXMtMzItYnl0ZXMtbG9uZyEh
+      access-ttl-minutes: 15
+      refresh-ttl-days: 7
+      issuer: finflow-test
+
+logging:
+  level:
+    com.finflow.wallet: INFO
+    org.testcontainers: WARN
+    org.flywaydb: WARN

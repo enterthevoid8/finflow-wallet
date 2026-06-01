@@ -1,0 +1,129 @@
+spring:
+  application:
+    name: finflow-wallet
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finflow}
+    username: ${DB_USERNAME:finflow}
+    password: ${DB_PASSWORD:finflow}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 2
+      pool-name: finflow-pool
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: finflow-notifications
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+resilience4j:
+  retry:
+    instances:
+      kafkaPublish:
+        max-attempts: 3
+        wait-duration: 200ms
+        retry-exceptions:
+          - org.apache.kafka.common.errors.RetriableException
+          - org.springframework.kafka.KafkaException
+  circuitbreaker:
+    instances:
+      kafkaPublish:
+        sliding-window-size: 20
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+
+finflow:
+  wallet:
+    default-currency: ${DEFAULT_CURRENCY:INR}
+  kafka:
+    transaction-topic: ${KAFKA_TRANSACTION_TOPIC:finflow.transactions}
+    partitions: 3
+    replicas: 1
+  outbox:
+    poll-interval-ms: 2000
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: 20
+    refill-tokens: 20
+    refill-period: 1m
+  security:
+    jwt:
+      # 256-bit Base64 key. OVERRIDE in production via the JWT_SECRET env var.
+      secret: ${JWT_SECRET:Y2hhbmdlLW1lLXRoaXMtaXMtYS1kZXYtb25seS1zZWNyZXQtMjU2LWJpdC1rZXkh}
+      access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+      refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+      issuer: finflow-wallet
+
+logging:
+  level:
+    com.finflow.wallet: ${LOG_LEVEL:INFO}
+    org.springframework.kafka: WARN
